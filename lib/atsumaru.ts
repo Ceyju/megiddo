@@ -85,6 +85,20 @@ export async function searchAtsumaru(query: string, limit = 18) {
   return data.hits.map(hit => hit.document).filter(readable).map(toManga);
 }
 
+export async function browseAtsumaruGenre(genre: string, page = 1, limit = 24) {
+  const filters = await request<{ genres: Array<{ id: string; name: string }> }>('/api/explore/availableFilters');
+  required(filters && Array.isArray(filters.genres), 'invalid genre metadata');
+  const selected = filters.genres.find(item => item.name.toLowerCase() === genre.toLowerCase());
+  required(selected && /^\d+$/.test(selected.id), 'an unavailable genre');
+  const params = new URLSearchParams({ q: '*', query_by: 'title', per_page: String(limit), page: String(page),
+    sort_by: 'views:desc',
+    filter_by: `medium:=Comic && hidden:!=true && isAdult:=false && type:=[Manga,Manwha,Manhua] && genreIds:=[${selected.id}]` });
+  const data = await request<{ hits: Array<{ document: Series }>; found: number }>(`/collections/manga/documents/search?${params}`);
+  required(data && Array.isArray(data.hits) && data.hits.every(hit => hit?.document)
+    && Number.isSafeInteger(data.found) && data.found >= 0, 'an invalid genre response');
+  return { items: data.hits.map(hit => hit.document).filter(readable).map(toManga), hasNextPage: page * limit < data.found };
+}
+
 // Request-scoped deduplication avoids fetching the same large inventory twice in a render.
 const seriesInventory = cache(async (id: string) => {
   const rawId = atsumaruId(id);

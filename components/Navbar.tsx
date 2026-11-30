@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
+import MangaSourceSelect from '@/components/MangaSourceSelect';
 
 export default function Navbar() {
   const router = useRouter();
@@ -51,7 +52,7 @@ export default function Navbar() {
   return (
     <header
       style={{ borderBottom: "1px solid var(--border)" }}
-      className="site-header sticky top-0 z-50"
+      className={`site-header${isManga ? ' site-header--manga' : ''} sticky top-0 z-50`}
       onKeyDown={event => {
         if (event.key === 'Escape' && panel) {
           event.preventDefault();
@@ -94,7 +95,7 @@ export default function Navbar() {
         </Link>
 
         {/* Nav links */}
-        <nav className="hidden md:flex shrink-0 items-center gap-5 lg:gap-7">
+        <nav className={`hidden ${isManga ? 'lg:flex' : 'md:flex'} shrink-0 items-center gap-5 lg:gap-7`}>
           {[ 
             { href: "/", label: "ANIME" },
             { href: "/manga", label: "MANGA/MANHUA/MANHWA" },
@@ -114,6 +115,7 @@ export default function Navbar() {
         {/* Search */}
         <form id="site-search-panel" onSubmit={handleSearch} className={`site-search-form${searchOpen ? ' is-open' : ''}`}>
           <label className="sr-only" htmlFor="site-search">{searchPlaceholder}</label>
+          <div className="site-search-row">
           <div
             className="site-search-field"
             style={{
@@ -161,6 +163,12 @@ export default function Navbar() {
             <button type="submit" aria-label="Submit search" className="nav-icon-button"><Search size={18} /></button>
             <button type="button" aria-label="Close search" className="nav-icon-button nav-mobile-button" onClick={() => closePanel(true)}><X size={18} /></button>
           </div>
+          {isManga && (
+            <Suspense fallback={<select className="manga-source-select" aria-label="Manga source" disabled><option>Source</option></select>}>
+              <MangaSourceSelect />
+            </Suspense>
+          )}
+          </div>
         </form>
 
         <button ref={searchTrigger} type="button" className="nav-icon-button nav-mobile-button ml-auto" aria-label="Toggle search" aria-expanded={searchOpen} aria-controls="site-search-panel" onClick={() => setPanel(searchOpen ? null : 'search')}>
@@ -169,7 +177,7 @@ export default function Navbar() {
 
         {/* Mobile menu */}
         <button
-          className="mobile-menu-button md:hidden"
+          className={`mobile-menu-button ${isManga ? 'lg:hidden' : 'md:hidden'}`}
           ref={menuTrigger}
           type="button"
           onClick={() => setPanel(menuOpen ? null : 'menu')}
@@ -185,7 +193,7 @@ export default function Navbar() {
       {menuOpen && (
         <div
           id="mobile-navigation"
-          className="site-header__panel md:hidden page-gutter pb-5 pt-3 flex flex-col gap-4"
+          className={`site-header__panel ${isManga ? 'lg:hidden' : 'md:hidden'} page-gutter pb-5 pt-3 flex flex-col gap-4`}
           style={{ background: "var(--ink-2)", borderBottom: "1px solid var(--border)" }}
         >
           {[

@@ -13,6 +13,7 @@ import NFNovelCard from '@/components/NovelReleaseCard';
 import NFRecommendCard from '@/components/NFRecommendCard';
 import NovelHeroCarousel from '@/components/NovelHeroCarousel';
 import MediaCardGrid from '@/components/MediaCardGrid';
+import CatalogGenreBrowser from '@/components/CatalogGenreBrowser';
 import ProviderUnavailable from '@/components/ProviderUnavailable';
 
 export const revalidate = 1800;
@@ -230,7 +231,7 @@ export default async function WebNovelsPage({ searchParams }: { searchParams: Pr
       {/* ── Genre Ticker ───────────────────────────────────── */}
       <div
         className="overflow-hidden py-3 border-y"
-        style={{ borderColor: 'var(--border)', background: 'var(--ink-2)', marginBottom: '2.5rem' }}
+        style={{ borderColor: 'var(--border)', background: 'var(--ink-2)' }}
       >
         <div className="marquee-inner">
           {GENRE_TAGS.map((g, i) => (
@@ -244,7 +245,7 @@ export default async function WebNovelsPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
-      <div className="page-gutter">
+      <CatalogGenreBrowser kind="novels">
 
         {/* ── 01 · Recommendations ─────────────────────────────── */}
         <Section label="Recommendations" accent="var(--paper)" number="01">
@@ -288,7 +289,7 @@ export default async function WebNovelsPage({ searchParams }: { searchParams: Pr
           </Suspense>
         </Section>
 
-      </div>
+      </CatalogGenreBrowser>
     </div>
   );
 }

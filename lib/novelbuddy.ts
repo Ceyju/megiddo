@@ -106,18 +106,32 @@ export async function getBuddyNovel(slug: string): Promise<NFNovel | null> {
     novelUrl: `https://novelbuddy.me/${title.slug}` };
 }
 
+function toListNovel(item: Title) {
+  const title = checkedTitle(item);
+  return { slug: title.slug, title: title.name, coverUrl: cover(title.cover), status: title.status ?? null,
+    genres: [...new Set(title.genres?.map(g => g.name) ?? [])], latestChapter: title.latest_chapters?.[0]?.name ?? null,
+    views: title.stats?.views == null ? null : String(title.stats.views), rating: title.rating == null ? null : String(title.rating),
+    chapterCount: title.stats?.chapters_count == null ? null : String(title.stats.chapters_count) } satisfies NFListNovel & { chapterCount: string | null };
+}
+
 export async function listBuddyNovels(sort: 'popular' | 'views' | 'latest' | 'rating' = 'popular', query?: string) {
   const params = new URLSearchParams({ sort, limit: '20' });
   if (query) { params.set('q', query); params.delete('sort'); }
   const data = await request<{ items: Title[] }>(`/titles/search?${params}`, query ? 'search' : `discovery:${sort}`);
   required(data && Array.isArray(data.items), 'an invalid novel list');
-  return data.items.map(item => {
-    const title = checkedTitle(item);
-    return { slug: title.slug, title: title.name, coverUrl: cover(title.cover), status: title.status ?? null,
-      genres: [...new Set(title.genres?.map(g => g.name) ?? [])], latestChapter: title.latest_chapters?.[0]?.name ?? null,
-      views: title.stats?.views == null ? null : String(title.stats.views), rating: title.rating == null ? null : String(title.rating),
-      chapterCount: title.stats?.chapters_count == null ? null : String(title.stats.chapters_count) } satisfies NFListNovel & { chapterCount: string | null };
-  });
+  return data.items.map(toListNovel);
+}
+
+export async function browseBuddyGenre(genre: string, page = 1, limit = 24) {
+  const genres = await request<{ items: Array<{ id: string; slug: string }> }>('/genres', 'genres');
+  required(genres && Array.isArray(genres.items), 'invalid genres');
+  const selected = genres.items.find(item => item.slug === genre.toLowerCase().replaceAll(' ', '-'));
+  required(selected && /^[A-Za-z0-9_-]{1,80}$/.test(selected.id), 'an unavailable genre');
+  // The API accepts genre IDs here; slugs are silently ignored upstream.
+  const params = new URLSearchParams({ genres: selected.id, sort: 'views', page: String(page), limit: String(limit) });
+  const data = await request<{ items: Title[]; pagination: { has_next: boolean } }>(`/titles/search?${params}`, 'genre-search');
+  required(data && Array.isArray(data.items) && typeof data.pagination?.has_next === 'boolean', 'an invalid genre list');
+  return { items: data.items.map(toListNovel), hasNextPage: data.pagination.has_next };
 }
 
 export async function getBuddyChapters(slug: string, page = 1): Promise<NovelChaptersResponse> {

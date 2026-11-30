@@ -5,12 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import AnimeCard from '@/components/AnimeCard';
 import MediaCardGrid from '@/components/MediaCardGrid';
 import type { AniListAnime } from '@/types';
-
-const GENRES = [
-  'Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy',
-  'Horror', 'Mecha', 'Music', 'Mystery', 'Psychological',
-  'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller',
-];
+import { ANIME_GENRES } from '@/lib/anime-genres';
 
 function SearchContent() {
   const router = useRouter();
@@ -188,7 +183,7 @@ function SearchContent() {
           background: 'var(--surface)',
           border: '1px solid var(--border)',
         }}>
-          {GENRES.map(g => (
+          {ANIME_GENRES.map(g => (
             <button
               key={g}
               onClick={() => toggleGenre(g)}

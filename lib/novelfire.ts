@@ -1,8 +1,8 @@
 import { serverBaseUrl } from './server/env';
 import { outboundFetch, UpstreamError } from './server/outbound';
 import { ProviderNotFoundError } from './server/provider-errors';
-import { readNovelHtml, readChaptersHtml, readChapterHtml, readNovelListHtml } from './novel-parsers';
-import { getBuddyNovel, getBuddyChapters, getBuddyChapter, listBuddyNovels } from './novelbuddy';
+import { readNovelHtml, readChaptersHtml, readChapterHtml, readNovelListHtml, readNovelGenrePageHtml } from './novel-parsers';
+import { getBuddyNovel, getBuddyChapters, getBuddyChapter, listBuddyNovels, browseBuddyGenre } from './novelbuddy';
 export { extractMeta, stripTags } from './novel-parsers';
 
 export interface NFNovel {
@@ -148,6 +148,14 @@ export const getPopularNovels = () => isNovelBuddy() ? listBuddyNovels('popular'
 export const getTopUpdatedNovels = () => isNovelBuddy() ? listBuddyNovels('latest') : discovery('/latest-release-novels');
 export const getMostReadNovels = () => isNovelBuddy() ? listBuddyNovels('views') : discovery('/ranking/most-read');
 export const getTopRatedNovels = () => isNovelBuddy() ? listBuddyNovels('rating') : discovery('/ranking/ratings');
+
+export async function browseNovelsByGenre(genre: string, page = 1) {
+  if (isNovelBuddy()) return browseBuddyGenre(genre, page);
+  const slug = genre.toLowerCase().replaceAll(' ', '-');
+  const html = await nfFetch(`/genre-${encodeURIComponent(slug)}/sort-popular/status-all/all-novel?page=${page}`);
+  if (html === null) throw new UpstreamError('Novel genre catalog is unavailable');
+  return readNovelGenrePageHtml(html, baseUrl());
+}
 
 export async function getNovelChapters(slug: string, page = 1): Promise<NovelChaptersResponse> {
   if (isNovelBuddy()) return getBuddyChapters(slug, page);

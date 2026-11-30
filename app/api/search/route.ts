@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     const page = boundedInteger(req.nextUrl.searchParams.get("page"), "page", 1, 1, 100);
     const perPage = boundedInteger(req.nextUrl.searchParams.get("perPage"), "perPage", 24, 1, 24);
     const genres = genreList(req.nextUrl.searchParams.get("genres"));
-    const data = await searchAnime(q || " ", page, perPage, genres);
+    const data = await searchAnime(q, page, perPage, genres);
     return NextResponse.json(data, { headers });
   } catch (error) {
     if (error instanceof ValidationError) return apiError(error.code, error.message, 400);

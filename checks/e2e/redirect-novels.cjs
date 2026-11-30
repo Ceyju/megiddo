@@ -6,5 +6,9 @@ globalThis.fetch = (input, init) => {
     const target = `http://127.0.0.1:3101/nf${url.pathname}${url.search}`;
     return originalFetch(input instanceof Request ? new Request(target, input) : target, init);
   }
+  if (url.origin === 'https://weebcentral.com') {
+    const target = `http://127.0.0.1:3101/wc${url.pathname}${url.search}`;
+    return originalFetch(input instanceof Request ? new Request(target, input) : target, init);
+  }
   return originalFetch(input, init);
 };

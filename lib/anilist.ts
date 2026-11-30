@@ -150,11 +150,12 @@ export async function searchAnime(
   perPage = 20,
   genres?: string[],
 ): Promise<{ media: AniListAnime[]; pageInfo: AniListPageInfo }> {
+  const title = search.trim();
   const query = `
-    query ($search: String, $page: Int, $perPage: Int, $genres: [String]) {
+    query ($search: String, $page: Int, $perPage: Int, $genres: [String], $sort: [MediaSort]) {
       Page(page: $page, perPage: $perPage) {
         pageInfo { total currentPage lastPage hasNextPage perPage }
-        media(search: $search, type: ANIME, isAdult: false, genre_in: $genres) {
+        media(search: $search, type: ANIME, isAdult: false, genre_in: $genres, sort: $sort) {
           ${ANIME_FRAGMENT}
         }
       }
@@ -162,7 +163,11 @@ export async function searchAnime(
   `;
   const data = await client.request<{
     Page: { media: AniListAnime[]; pageInfo: AniListPageInfo };
-  }>(query, { search, page, perPage, genres: genres?.length ? genres : undefined });
+  }>(query, {
+    search: title || undefined, page, perPage,
+    genres: genres?.length ? genres : undefined,
+    sort: title ? undefined : ['POPULARITY_DESC'],
+  });
   return data.Page;
 }
 
@@ -380,6 +385,25 @@ export async function getMangaByIdAL(id: number): Promise<MDManga | null> {
     console.error(`[anilist] getMangaByIdAL(${id}) failed:`, err);
     return null;
   }
+}
+
+/** Browse the selected manga genre or thematic tag in popularity order. */
+export async function browseAniListMangaGenre(genre: string, page = 1, perPage = 24) {
+  const isTag = ['Historical', 'Martial Arts', 'Tragedy'].includes(genre);
+  const query = `
+    query ($page: Int, $perPage: Int, $genres: [String], $tags: [String]) {
+      Page(page: $page, perPage: $perPage) {
+        pageInfo { hasNextPage }
+        media(type: MANGA, isAdult: false, format_in: [MANGA, ONE_SHOT], sort: POPULARITY_DESC, genre_in: $genres, tag_in: $tags) {
+          ${MANGA_FIELDS}
+        }
+      }
+    }
+  `;
+  const data = await client.request<{ Page: { media: ALMangaMedia[]; pageInfo: { hasNextPage: boolean } } }>(query, {
+    page, perPage, genres: isTag ? undefined : [genre], tags: isTag ? [genre] : undefined,
+  });
+  return { items: data.Page.media.map(alMangaToMDManga), hasNextPage: data.Page.pageInfo.hasNextPage };
 }
 
 /** Search manga by title on AniList. */

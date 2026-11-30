@@ -5,7 +5,7 @@ const BASE = process.env.MANGADEX_API_BASE ?? 'https://api.mangadex.org';
 const UPLOADS = process.env.MANGADEX_UPLOADS_BASE ?? 'https://uploads.mangadex.org';
 
 const HEADERS: Record<string, string> = {
-  'User-Agent': process.env.USER_AGENT ?? 'Mozilla/5.0 (compatible; anime-app/1.0)',
+  'User-Agent': process.env.USER_AGENT?.trim() || 'Megiddo/0.1 (personal manga reader)',
 };
 
 async function mdFetch(url: string, opts: RequestInit = {}): Promise<Response> {
@@ -314,6 +314,29 @@ export async function getPopularManga(limit = 24): Promise<MDManga[]> {
   if (!res.ok) throw new UpstreamError('MangaDex catalog is temporarily unavailable', 502, res.status);
   const json = await res.json();
   return (json.data as Record<string, unknown>[]).map(parseManga);
+}
+
+export async function browseMangaDexGenre(genre: string, page = 1, limit = 24) {
+  const tagsResponse = await mdFetch(`${BASE}/manga/tag`, { next: { revalidate: 86400 } });
+  if (!tagsResponse.ok) throw new UpstreamError('MangaDex genres are temporarily unavailable', 502, tagsResponse.status);
+  const tags = await tagsResponse.json() as { data: Array<{ id: string; attributes: { name: { en: string } } }> };
+  const tag = tags.data?.find(item => item.attributes?.name?.en?.toLowerCase() === genre.toLowerCase());
+  if (!tag || !/^[a-f0-9-]{36}$/.test(tag.id)) throw new UpstreamError('MangaDex genre is unavailable');
+  const url = new URL(`${BASE}/manga`);
+  url.searchParams.set('includedTags[]', tag.id);
+  url.searchParams.set('limit', String(limit));
+  url.searchParams.set('offset', String((page - 1) * limit));
+  url.searchParams.set('includes[]', 'cover_art');
+  url.searchParams.set('availableTranslatedLanguage[]', 'en');
+  url.searchParams.set('contentRating[]', 'safe');
+  url.searchParams.append('contentRating[]', 'suggestive');
+  url.searchParams.set('hasAvailableChapters', 'true');
+  url.searchParams.set('order[followedCount]', 'desc');
+  const response = await mdFetch(url.toString(), { next: { revalidate: 300 } });
+  if (!response.ok) throw new UpstreamError('MangaDex genres are temporarily unavailable', 502, response.status);
+  const data = await response.json() as { data: Record<string, unknown>[]; total: number };
+  if (!Array.isArray(data.data) || !Number.isSafeInteger(data.total) || data.total < 0) throw new UpstreamError('MangaDex returned invalid genre results');
+  return { items: data.data.map(parseManga), hasNextPage: page * limit < data.total };
 }
 
 export async function getLatestManga(limit = 24): Promise<MDManga[]> {

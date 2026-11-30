@@ -1,4 +1,3 @@
-import { Suspense } from 'react';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { getPopularManga, getLatestManga, getTrendingManga } from '@/lib/mangadex';
 import { discoverAtsumaru } from '@/lib/atsumaru';
@@ -6,7 +5,8 @@ import { discoverWeebCentral, reportWeebCentralFailure } from '@/lib/weebcentral
 import { getPopularMangaAL, getLatestMangaAL, getTrendingMangaAL } from '@/lib/anilist';
 import { type MDManga } from '@/lib/mangadex';
 import MangaCard from '@/components/MangaCard';
-import MangaSourceTabs from '@/components/MangaSourceTabs';
+import CatalogGenreBrowser from '@/components/CatalogGenreBrowser';
+import { MANGA_SOURCES, type MangaSource } from '@/lib/catalog-genres';
 import MangaHeroCarousel from '@/components/MangaHeroCarousel';
 import MediaCardGrid from '@/components/MediaCardGrid';
 import ProviderUnavailable from '@/components/ProviderUnavailable';
@@ -139,13 +139,11 @@ function Grid({ items }: { items: MDManga[] }) {
   );
 }
 
-const VALID_SOURCES = ['mangadex', 'atsumaru', 'anilist', 'weebcentral'];
-
 export default async function MangaPage({ searchParams }: Props) {
   const { source: rawSource } = await searchParams;
   if (rawSource === 'kitsu') redirect('/manga?source=atsumaru');
-  const source = VALID_SOURCES.includes(rawSource ?? '')
-    ? (rawSource as string)
+  const source = MANGA_SOURCES.includes(rawSource as MangaSource)
+    ? (rawSource as MangaSource)
     : 'atsumaru';
 
   let data: SourceData;
@@ -161,9 +159,6 @@ export default async function MangaPage({ searchParams }: Props) {
     const blocked = source === 'atsumaru' && error.upstreamStatus === 403;
     return (
       <div className="page-gutter" style={{ maxWidth: '2000px', margin: '0 auto', paddingBlock: '2.5rem 4rem' }}>
-        <Suspense fallback={<div style={{ height: '34px' }} />}>
-          <MangaSourceTabs />
-        </Suspense>
         <ProviderUnavailable
           title={`${label} temporarily unavailable`}
           message={blocked
@@ -187,7 +182,7 @@ export default async function MangaPage({ searchParams }: Props) {
       {/* ── Genre Ticker ─────────────────────────────────────── */}
       <div
         className="overflow-hidden py-3 border-y"
-        style={{ borderColor: 'var(--border)', background: 'var(--ink-2)', marginBottom: '2.25rem' }}
+        style={{ borderColor: 'var(--border)', background: 'var(--ink-2)' }}
       >
         <div className="marquee-inner">
           {GENRE_TAGS.map((g, i) => (
@@ -210,15 +205,8 @@ export default async function MangaPage({ searchParams }: Props) {
         </div>
       </div>
 
-      {/* ── Source Tabs ─────────────────────────────────────── */}
-      <div className="page-gutter" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '3.5rem' }}>
-        <Suspense fallback={<div style={{ height: '34px' }} />}>
-          <MangaSourceTabs />
-        </Suspense>
-      </div>
-
       {/* ── Sections ─────────────────────────────────────────── */}
-      <div className="page-gutter">
+      <CatalogGenreBrowser key={source} kind="manga" source={source}>
       <Section label="MOST POPULAR" accent="var(--paper)" number="01">
         <Grid items={popular} />
       </Section>
@@ -232,7 +220,7 @@ export default async function MangaPage({ searchParams }: Props) {
           <Grid items={trending} />
         </Section>
       )}
-      </div>
+      </CatalogGenreBrowser>
     </div>
   );
 }

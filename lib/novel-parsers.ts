@@ -175,3 +175,12 @@ export function readNovelListHtml(html: string, base: string, limit = 20) {
   });
   return novels;
 }
+
+export function readNovelGenrePageHtml(html: string, base: string) {
+  const $ = document(html);
+  return {
+    // Genre pages have their own page size; retain every card on the page.
+    items: readNovelListHtml(html, base, 100),
+    hasNextPage: $('.pagination a[rel="next"]').length > 0,
+  };
+}

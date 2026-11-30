@@ -36,6 +36,10 @@ const upstream = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1:3101');
   const send = (data, status = 200, type = 'application/json') => { res.writeHead(status, { 'Content-Type': type }); res.end(type === 'application/json' ? JSON.stringify(data) : data); };
   if (url.pathname === '/cover.svg') return send(art, 200, 'image/svg+xml');
+  if (url.pathname === '/wc/search/data') {
+    const id = '01J76XYC2K8QWFZZRYYCZMN6EF';
+    return send(`<article><section><a href="/series/${id}/Title"><img src="https://temp.compsci88.com/cover/normal/${id}.webp"></a></section><section><a href="/series/${id}/Title">Fixture manga story</a><div><strong>Type:</strong><span>Manga</span></div><div><strong>Tag(s):</strong><span>Fantasy</span></div></section></article>`, 200, 'text/html');
+  }
   if (url.pathname.startsWith('/atsu/')) {
     const scanlators = [{ id: 'Alpha', name: 'Alpha Translation' }, { id: 'Beta', name: 'Beta Translation' }];
     const series = id => ({ id, title, type: id === 'hua' ? 'Manhua' : id === 'manga' ? 'Manga' : 'Manwha', medium: 'Comic', isAdult: false,
@@ -44,10 +48,11 @@ const upstream = createServer(async (req, res) => {
     const numbers = (url.searchParams.get('mangaId') ?? url.searchParams.get('id')) === 'Long' ? Array.from({ length: 101 }, (_, i) => i) : [0, 1, 1.5, 3];
     const refs = numbers.flatMap((number, index) => scanlators.map(group => ({ id: `${group.id}-${String(number).replace('.', '_')}`, title: `Chapter ${number}: ${title}`,
       number, index, scanlationMangaId: group.id, pageCount: 2, createdAt: 1792748800000 })));
+    if (url.pathname.endsWith('/explore/availableFilters')) return send({ genres: [{ id: '36', name: 'Fantasy' }, { id: '39', name: 'Action' }] });
     if (url.pathname.includes('/home2/')) return send({ items: ['Story', 'manga', 'hua'].map(series) });
     if (url.pathname.includes('/documents/search')) {
       if (url.searchParams.get('q') === 'offline') return send({ error: 'Offline' }, 503);
-      return send({ hits: url.searchParams.get('q') === 'empty' ? [] : ['Story', 'manga', 'hua'].map(id => ({ document: series(id) })) });
+      return send({ found: 3, hits: url.searchParams.get('q') === 'empty' ? [] : ['Story', 'manga', 'hua'].map(id => ({ document: series(id) })) });
     }
     if (url.pathname.endsWith('/page')) {
       if (url.searchParams.get('id') === 'missing') return send({}, 404);
@@ -70,10 +75,11 @@ const upstream = createServer(async (req, res) => {
     const media = variables.search === 'empty' ? [] : Array.from({ length: 8 }, (_, i) => anime(i + 1));
     const data = query.includes('popular:') ? { popular: { media: [alManga] }, latest: { media: [alManga] }, trending: { media: [alManga] } }
       : query.includes('Media(id:') ? { Media: query.includes('type: MANGA') ? alManga : anime(variables.id) }
-      : { Page: { media, pageInfo } };
+      : { Page: { media: query.includes('type: MANGA') ? [alManga] : media, pageInfo } };
     return send({ data });
   }
-  if (url.pathname === '/md/manga') return send({ data: url.searchParams.get('title') === 'empty' ? [] : [mdManga] });
+  if (url.pathname === '/md/manga/tag') return send({ data: [{ id: 'cdc58593-87dd-415e-bbc0-2ec27bf404cc', attributes: { name: { en: 'Fantasy' } } }] });
+  if (url.pathname === '/md/manga') return send({ total: 1, data: url.searchParams.get('title') === 'empty' ? [] : [mdManga] });
   if (url.pathname.endsWith('/feed')) return send({ data: url.searchParams.get('includeExternalUrl') === '1' ? chapters : chapters.slice(0, 2), total: url.searchParams.get('includeExternalUrl') === '1' ? 3 : 2 });
   if (url.pathname === `/md/manga/${mangaId}`) return send({ data: mdManga });
   if (url.pathname.startsWith('/md/chapter/')) {
@@ -88,9 +94,10 @@ const upstream = createServer(async (req, res) => {
     const novel = slug => ({ id: slug, slug, name: title, status: 'Completed', cover: 'https://rs.novelbuddy.me/covers/shadow-slave.png',
       summary: description, authors: [{ name: 'Example Author' }], genres: [{ name: 'Fantasy' }], stats: { chapters_count: 3, views: 1000 }, rating: 4.8 });
     const refs = [3, 2, 1].map(n => ({ id: `chapter${n}`, slug: `chapter-${n}-the-adventurer`, name: `Chapter ${n}: ${title}`, number: n }));
+    if (url.pathname === '/nb/genres') return send({ success: true, data: { items: [{ id: 'fantasyId', slug: 'fantasy' }, { id: 'actionId', slug: 'action' }] } });
     if (url.pathname === '/nb/titles/search') {
       if (url.searchParams.get('q') === 'offline') return send({ success: false }, 503);
-      return send({ success: true, data: { items: url.searchParams.get('q') === 'empty' ? [] : Array.from({ length: 8 }, (_, i) => novel(i ? `example-${i}` : 'example')) } });
+      return send({ success: true, data: { pagination: { has_next: false }, items: url.searchParams.get('q') === 'empty' ? [] : Array.from({ length: 8 }, (_, i) => novel(i ? `example-${i}` : 'example')) } });
     }
     const slug = url.pathname.split('/')[4];
     if (url.pathname.startsWith('/nb/titles/by-slug/')) return send(slug === 'offline' ? { success: false } : { success: true, data: { title: novel(slug) } }, slug === 'offline' ? 503 : 200);
@@ -124,6 +131,8 @@ upstream.listen(3101, '127.0.0.1', () => {
       NOVEL_PROVIDER: 'novelbuddy', NOVELBUDDY_API_BASE: 'http://127.0.0.1:3101/nb',
       ATSUMARU_BASE_URL: 'http://127.0.0.1:3101/atsu', ATSUMARU_IMAGE_BASE_URL: 'https://cdn.atsu.moe',
       NEXT_TEST_DIST_DIR: '.next/responsive',
+      // All fixture providers share one origin and therefore one outbound bucket.
+      OUTBOUND_REQUESTS_PER_MINUTE: '1000',
       UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '', CSP_ENFORCE: 'true',
     },
   });

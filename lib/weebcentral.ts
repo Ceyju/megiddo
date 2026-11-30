@@ -43,6 +43,18 @@ export async function searchWeebCentral(query: string, limit = 18, sort: 'Popula
 export async function discoverWeebCentral(sort: 'Popularity' | 'Latest Updates' | 'Recently Added', limit = 20) {
   return searchWeebCentral('', limit, sort);
 }
+
+export async function browseWeebCentralGenre(genre: string, page = 1) {
+  // The upstream fixes each page at 32, regardless of the requested limit.
+  const limit = 32;
+  const params = new URLSearchParams({ text: '', sort: 'Popularity', order: 'Descending', adult: 'False',
+    included_tag: genre === 'Sci-Fi' ? 'Sci-fi' : genre, limit: String(limit), offset: String((page - 1) * limit), display_mode: 'Full Display' });
+  for (const type of ['Manga', 'Manhwa', 'Manhua']) params.append('included_type', type);
+  const html = await request(`/search/data?${params}`);
+  if (html === null) throw new UpstreamError('Weeb Central genre search is unavailable');
+  const items = parseWeebCentralSearch(html);
+  return { items, hasNextPage: items.length === limit };
+}
 // Large series exceed Next's 2 MB fetch-cache entry limit as raw HTML.
 // Cache only the compact, validated inventory; keep the original body bounded.
 const chapterInventory = unstable_cache(async (id: string) => {
